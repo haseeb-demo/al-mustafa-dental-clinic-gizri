@@ -1,0 +1,9 @@
+# /Al-Mustafa Dental Clinic Gizri/
+
+Canonical Origin: https://haseeb-demo.github.io/al-mustafa-dental-clinic-gizri
+
+## LLM Resources
+
+- [Full Content](https://haseeb-demo.github.io/al-mustafa-dental-clinic-gizri/llms-full.txt): Complete page content in markdown format.
+- [sitemap.xml](https://haseeb-demo.github.io/al-mustafa-dental-clinic-gizri/sitemap.xml): XML sitemap for search engines and crawlers.
+- [robots.txt](https://haseeb-demo.github.io/al-mustafa-dental-clinic-gizri/robots.txt): Crawler rules and permissions.
