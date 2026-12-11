@@ -1,171 +1,200 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-
-definePageMeta({
-  colorMode: 'light'
-})
+definePageMeta({ colorMode: 'light' })
 
 const { data: b } = await useFetch('/api/info.json', { default: () => null })
 
-// SEO Metadata
-const siteName = b.value?.title || 'Dental Clinic'
-const category = b.value?.category || 'Dental Clinic'
-const city = b.value?.complete_address?.city || 'Karachi'
-const title = `${siteName} | ${category} in ${city}`
-const description = `Visit ${siteName} in ${city} for professional dental care. Offering a clean environment and affordable services. Contact us today.`
-
-useHead({
-  htmlAttrs: { lang: 'en', class: 'scroll-smooth' },
-  title
-})
+// SEO & Metadata
+const title = computed(() => b.value?.title || 'Dental Clinic')
+const city = computed(() => b.value?.complete_address?.city || 'Karachi')
+const seoTitle = `${title.value} | Dental Clinic in ${city.value}`
+const seoDescription = `Visit ${title.value} in ${city.value} for professional dental care. Clean, affordable environment. Book your visit today.`
 
 useSeoMeta({
-  title,
-  description,
-  ogTitle: title,
-  ogDescription: description,
+  title: seoTitle,
+  description: seoDescription,
+  ogTitle: seoTitle,
+  ogDescription: seoDescription,
   ogType: 'website',
   twitterCard: 'summary_large_image',
-  twitterTitle: title,
-  twitterDescription: description
+  twitterTitle: seoTitle,
+  twitterDescription: seoDescription,
 })
 
-// Mandatory OG Images
+useHead({
+  htmlAttrs: { lang: 'en', class: 'scroll-smooth' }
+})
+
 defineOgImage('BusinessInfo.takumi', {}, { key: 'og', width: 1200, height: 630 })
 defineOgImage('BusinessInfoSquare.takumi', {}, { key: 'whatsapp', width: 800, height: 800 })
 
-// Schema
-import { defineLocalBusiness, useSchemaOrg } from '#imports'
-useSchemaOrg([
-  defineLocalBusiness({
-    name: b.value?.title,
-    image: b.value?.thumbnail,
-    telephone: b.value?.phone,
-    address: b.value?.address,
-  })
-])
+// State
+const isMobileMenuOpen = ref(false)
 
 // Helpers
 function cleanString(val: unknown): string {
-  return typeof val === 'string' ? val.trim() : ''
+  if (typeof val !== 'string') return ''
+  const res = val.trim().replace(/\s+/g, ' ')
+  return (res.toLowerCase() === 'n/a' || !res) ? '' : res
 }
 
-// State
-const isMobileMenuOpen = ref(false)
-const today = ref<string | null>(null)
+// Logic
+const reviews = computed(() => Array.isArray(b.value?.user_reviews) ? b.value.user_reviews : [])
+const rating = computed(() => b.value?.review_rating || 0)
+const reviewCount = computed(() => b.value?.review_count || 0)
 
+const hours = computed(() => b.value?.open_hours || {})
+const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const todayIndex = ref(0)
 onMounted(() => {
-  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-  today.value = days[new Date().getDay()]
+  const d = new Date().getDay()
+  todayIndex.value = d === 0 ? 6 : d - 1
 })
-
-// Contact Form
-const form = ref({ name: '', email: '', phone: '', message: '', website: '' })
-const status = ref<'idle' | 'success' | 'error'>('idle')
-
-function submitForm() {
-  if (form.value.website) return // Honeypot
-  if (!form.value.name || !form.value.email || !form.value.message) return
-  
-  const mailto = `mailto:${b.value?.emails?.[0] || 'info@clinic.com'}?subject=${encodeURIComponent('Enquiry from ' + form.value.name + ' via the website')}&body=${encodeURIComponent('Name: ' + form.value.name + '\nEmail: ' + form.value.email + '\nPhone: ' + form.value.phone + '\nMessage: ' + form.value.message)}`
-  window.location.href = mailto
-  status.value = 'success'
-}
 </script>
 
 <template>
-  <div class="min-h-screen bg-white text-slate-900" style="--brand: #0891b2; --brand-dark: #0e7490; --brand-soft: #f1f9fb; --brand-ink: #164e63;">
-    <header class="sticky top-0 z-50 border-b border-slate-100 bg-white/95 backdrop-blur">
-      <nav class="mx-auto flex max-w-7xl items-center justify-between p-4" aria-label="Global">
-        <div class="text-xl font-bold text-(--brand)">{{ b?.title }}</div>
-        <div class="hidden md:flex gap-6 items-center">
-          <a href="#about" class="text-sm font-medium hover:text-(--brand)">About</a>
-          <a href="#reviews" class="text-sm font-medium hover:text-(--brand)">Reviews</a>
-          <a href="#contact" class="text-sm font-medium hover:text-(--brand)">Contact</a>
-          <UButton :to="`tel:${b?.phone}`" color="cyan" variant="solid">Call Now</UButton>
+  <div class="bg-white text-gray-900 min-h-dvh [--brand:#0891b2] [--brand-dark:#0e7490] [--brand-soft:#f0f9fa] [--brand-ink:#155e75]">
+    <nav class="sticky top-0 z-50 bg-white/95 backdrop-blur-sm border-b border-gray-100">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between h-20 items-center">
+          <a href="#hero" class="text-xl font-bold text-gray-900">{{ title }}</a>
+          
+          <div class="hidden md:flex gap-8 items-center text-sm font-medium">
+            <a href="#about" class="hover:text-(--brand)">About</a>
+            <a href="#reviews" class="hover:text-(--brand)">Reviews</a>
+            <a href="#hours" class="hover:text-(--brand)">Hours</a>
+            <a href="#contact" class="bg-(--brand) text-white px-5 py-2.5 rounded-full hover:bg-(--brand-dark) transition">Contact</a>
+          </div>
+
+          <button class="md:hidden p-2" @click="isMobileMenuOpen = !isMobileMenuOpen" aria-label="Toggle menu">
+            <UIcon name="i-lucide-menu" class="size-6" />
+          </button>
         </div>
-        <button class="md:hidden" @click="isMobileMenuOpen = !isMobileMenuOpen" aria-label="Toggle Menu">
-          <UIcon name="i-lucide-menu" class="size-6" />
-        </button>
-      </nav>
-      
-      <div v-if="isMobileMenuOpen" class="md:hidden bg-white border-t p-4 flex flex-col gap-4">
-        <a href="#about" @click="isMobileMenuOpen = false">About</a>
-        <a href="#reviews" @click="isMobileMenuOpen = false">Reviews</a>
-        <a href="#contact" @click="isMobileMenuOpen = false">Contact</a>
+      </div>
+    </nav>
+
+    <!-- Mobile Menu -->
+    <div v-if="isMobileMenuOpen" class="md:hidden fixed inset-0 z-40 bg-white pt-24 px-6 flex flex-col gap-6">
+      <a href="#about" @click="isMobileMenuOpen = false" class="text-2xl font-semibold">About</a>
+      <a href="#reviews" @click="isMobileMenuOpen = false" class="text-2xl font-semibold">Reviews</a>
+      <a href="#hours" @click="isMobileMenuOpen = false" class="text-2xl font-semibold">Hours</a>
+      <a href="#contact" @click="isMobileMenuOpen = false" class="text-2xl font-semibold text-(--brand)">Contact</a>
+    </div>
+
+    <header id="hero" class="relative py-20 lg:py-32 bg-(--brand-soft)">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <h1 class="text-4xl md:text-6xl font-extrabold text-gray-900 mb-6 text-balance">{{ title }}</h1>
+        <p class="text-lg md:text-xl text-gray-600 mb-10 max-w-2xl mx-auto">Providing quality dental care in {{ city }}. Visit us for a clean, professional, and affordable environment.</p>
+        <div class="flex gap-4 justify-center">
+          <a href="#contact" class="bg-(--brand) text-white px-8 py-4 rounded-full font-semibold hover:bg-(--brand-dark) transition">Book Appointment</a>
+          <a :href="`tel:${b?.phone}`" class="bg-white text-(--brand) px-8 py-4 rounded-full font-semibold border border-(--brand) hover:bg-gray-50 transition">Call Now</a>
+        </div>
+        <div v-if="reviewCount > 0" class="mt-12 flex items-center justify-center gap-2 text-sm">
+          <UIcon name="i-lucide-star" class="text-amber-400 size-5" />
+          <span class="font-bold">{{ rating }}</span>
+          <span class="text-gray-500">({{ reviewCount }} reviews)</span>
+        </div>
       </div>
     </header>
 
-    <main>
-      <section class="py-20 px-4 text-center">
-        <h1 class="text-4xl md:text-6xl font-extrabold mb-6">{{ b?.title }}</h1>
-        <p class="text-xl text-slate-600 mb-8 max-w-2xl mx-auto">Professional dental care services in the heart of {{ b?.complete_address?.city }}.</p>
-        <div class="flex gap-4 justify-center">
-          <UButton :to="`tel:${b?.phone}`" size="lg" variant="solid">Call Now</UButton>
-          <UButton href="#contact" color="white" size="lg" variant="outline">Send Enquiry</UButton>
+    <main class="py-16">
+      <section id="about" class="max-w-4xl mx-auto px-4 mb-20">
+        <h2 class="text-3xl font-bold mb-6">Professional Dental Care</h2>
+        <p class="text-gray-600 text-lg leading-relaxed">We pride ourselves on offering professional dental services in a clean and welcoming environment. Our clinic is dedicated to patient comfort and affordable, high-quality care.</p>
+      </section>
+
+      <section id="hours" class="max-w-7xl mx-auto px-4 mb-20 bg-gray-50 py-16 rounded-3xl">
+        <div class="grid md:grid-cols-2 gap-12 items-center">
+          <div>
+            <h2 class="text-3xl font-bold mb-8">Opening Hours</h2>
+            <div class="space-y-4">
+              <div v-for="(day, idx) in days" :key="day" class="flex justify-between p-4 bg-white rounded-lg border border-gray-100" :class="{'ring-2 ring-(--brand)': idx === todayIndex}">
+                <span class="font-medium" :class="{'text-(--brand)': idx === todayIndex}">{{ day }}</span>
+                <span class="text-gray-600">{{ hours[day]?.join(', ') || 'Closed' }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
+            <h3 class="text-xl font-semibold mb-4">Visit Us</h3>
+            <p class="text-gray-600 mb-6">{{ b?.address }}</p>
+            <a :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b?.address || '')}`" target="_blank" class="text-(--brand) font-semibold flex items-center gap-2">
+              Get Directions <UIcon name="i-lucide-external-link" />
+            </a>
+          </div>
         </div>
       </section>
 
-      <section id="about" class="py-20 bg-(--brand-soft) px-4">
-        <div class="max-w-4xl mx-auto">
-          <h2 class="text-3xl font-bold mb-6">About Us</h2>
-          <p class="text-lg leading-relaxed text-slate-700">We provide high-quality dental care with a focus on patient comfort and hygiene. Our clinic offers an affordable and clean environment for all your dental health needs.</p>
-        </div>
-      </section>
-
-      <section id="reviews" class="py-20 px-4 max-w-6xl mx-auto">
+      <section id="reviews" class="max-w-7xl mx-auto px-4 mb-20">
         <h2 class="text-3xl font-bold mb-10">Selected Reviews</h2>
-        <div class="grid md:grid-cols-2 gap-8">
-          <div v-for="review in b?.user_reviews" :key="review.review_id" class="p-6 border rounded-2xl bg-white shadow-sm">
-            <div class="flex items-center gap-4 mb-4">
-              <UAvatar :src="review.ProfilePicture" :alt="review.Name" size="md" />
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div v-for="r in reviews.slice(0, 6)" :key="r.review_id" class="p-6 bg-white border border-gray-100 rounded-2xl shadow-sm">
+            <div class="flex items-center gap-3 mb-4">
+              <UAvatar :src="r.ProfilePicture" :alt="r.Name" size="md" />
               <div>
-                <p class="font-bold">{{ review.Name }}</p>
-                <div class="flex text-yellow-400">
-                  <UIcon v-for="i in 5" :key="i" name="i-lucide-star" :class="i <= review.Rating ? 'fill-current' : 'text-slate-200'" />
+                <p class="font-bold text-sm">{{ r.Name }}</p>
+                <div class="flex text-amber-400 text-xs">
+                  <UIcon v-for="i in 5" :key="i" name="i-lucide-star" :class="i <= r.Rating ? 'opacity-100' : 'opacity-20'" />
                 </div>
               </div>
             </div>
-            <p class="text-slate-600">{{ review.text_original || review.Description }}</p>
+            <p class="text-gray-600 text-sm italic">{{ r.text_original || r.Description }}</p>
           </div>
         </div>
       </section>
 
-      <section id="contact" class="py-20 px-4 bg-slate-50">
-        <div class="max-w-5xl mx-auto grid md:grid-cols-2 gap-12">
-          <div>
-            <h2 class="text-3xl font-bold mb-6">Contact Us</h2>
-            <div class="space-y-4">
-              <p class="flex items-center gap-3"><UIcon name="i-lucide-phone" /> {{ b?.phone }}</p>
-              <p class="flex items-center gap-3"><UIcon name="i-lucide-map-pin" /> {{ b?.address }}</p>
-            </div>
-          </div>
+      <section id="contact" class="max-w-3xl mx-auto px-4">
+        <div class="bg-white p-8 md:p-12 rounded-3xl border border-gray-100 shadow-xl">
+          <h2 class="text-3xl font-bold mb-2">Send an Enquiry</h2>
+          <p class="text-gray-600 mb-8">This form opens your email app with your message ready to send.</p>
           
-          <form @submit.prevent="submitForm" class="bg-white p-8 rounded-2xl shadow-sm border">
-            <div class="flex flex-col gap-4">
-              <input v-model="form.name" required placeholder="Name" class="p-3 border rounded-lg" />
-              <input v-model="form.email" type="email" required placeholder="Email" class="p-3 border rounded-lg" />
-              <textarea v-model="form.message" required placeholder="Message" class="p-3 border rounded-lg h-32"></textarea>
-              <input type="text" v-model="form.website" class="hidden" tabindex="-1" />
-              <UButton type="submit" size="lg">Open Email App</UButton>
+          <form @submit.prevent class="space-y-4">
+            <input type="hidden" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+            
+            <div class="grid md:grid-cols-2 gap-4">
+              <div class="flex flex-col gap-1">
+                <label for="name" class="text-sm font-medium">Name</label>
+                <input id="name" required class="p-3 rounded-lg border border-gray-200" placeholder="Your name" />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label for="email" class="text-sm font-medium">Email</label>
+                <input id="email" type="email" required class="p-3 rounded-lg border border-gray-200" placeholder="you@example.com" />
+              </div>
             </div>
-            <p v-if="status === 'success'" class="mt-4 text-green-600 text-sm">Your email app should have opened. If not, contact us directly.</p>
+            <div class="flex flex-col gap-1">
+              <label for="msg" class="text-sm font-medium">Message</label>
+              <textarea id="msg" required rows="4" class="p-3 rounded-lg border border-gray-200" placeholder="How can we help you?"></textarea>
+            </div>
+            
+            <button @click="(e) => {
+              const name = (document.getElementById('name') as HTMLInputElement).value;
+              const email = (document.getElementById('email') as HTMLInputElement).value;
+              const msg = (document.getElementById('msg') as HTMLTextAreaElement).value;
+              if (name && email && msg) {
+                window.location.href = `mailto:${b?.phone ? '' : 'clinic@example.com'}?subject=Enquiry from ${encodeURIComponent(name)}&body=${encodeURIComponent(msg)}`;
+              }
+            }" class="w-full bg-(--brand) text-white py-4 rounded-lg font-bold hover:bg-(--brand-dark) transition">
+              Open Email App
+            </button>
           </form>
         </div>
       </section>
     </main>
 
-    <footer class="py-10 border-t bg-slate-900 text-slate-400 text-center text-sm">
-      <p>&copy; {{ new Date().getFullYear() }} {{ b?.title }}. All rights reserved.</p>
+    <footer class="bg-gray-900 text-gray-400 py-12 text-center text-sm">
+      <div class="max-w-7xl mx-auto px-4">
+        <p class="font-bold text-white mb-2">{{ title }}</p>
+        <p>{{ b?.address }}</p>
+        <p class="mt-4">&copy; {{ new Date().getFullYear() }} All rights reserved.</p>
+      </div>
     </footer>
 
-    <div class="md:hidden fixed bottom-0 w-full bg-white border-t p-4 flex gap-4 pb-[env(safe-area-inset-bottom)]">
-      <UButton :to="`tel:${b?.phone}`" class="flex-1 justify-center">Call</UButton>
-      <UButton href="#contact" color="white" class="flex-1 justify-center">Message</UButton>
+    <!-- Mobile Sticky Bar -->
+    <div class="md:hidden fixed bottom-0 w-full bg-white border-t border-gray-100 p-4 flex gap-4 pb-[env(safe-area-inset-bottom)]">
+      <a :href="`tel:${b?.phone}`" class="flex-1 text-center bg-(--brand) text-white py-3 rounded-lg font-bold">Call</a>
+      <a :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b?.address || '')}`" class="flex-1 text-center border border-(--brand) text-(--brand) py-3 rounded-lg font-bold">Directions</a>
     </div>
   </div>
 </template>
 
 <style>
-.scroll-smooth { scroll-behavior: smooth; }
+body { @apply font-sans; }
 </style>
